@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Password Manager App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Google Fonts for modern look -->
+  <link href="https://fonts.googleapis.com/css?family=Roboto:400,500,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4f8cff;
+      --danger: #e94256;
+      --dark-bg: #181824;
+      --light-bg: #f3f6fa;
+      --dark-card: #28293d;
+      --light-card: #fff;
+      --dark-font: #e9ecef;
+      --light-font: #181824;
+    }
+    body {
+      font-family: 'Roboto', sans-serif;
+      margin: 0; padding: 0;
+      background: var(--light-bg);
+      color: var(--light-font);
+      transition: background 0.3s, color 0.3s;
+    }
+    body.dark {
+      background: var(--dark-bg);
+      color: var(--dark-font);
+    }
+    .container {
+      max-width: 400px; margin: 60px auto;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+      border-radius: 14px;
+      background: var(--light-card);
+      padding: 32px;
+      transition: background 0.3s;
+    }
+    body.dark .container {
+      background: var(--dark-card);
+    }
+    h1 {
+      font-size: 2em; font-weight: 700;
+      margin-bottom: 16px;
+      text-align: center;
+      letter-spacing: -2px;
+    }
+    label { font-weight: 500; }
+    input, button, select {
+      font: inherit;
+      margin: 6px 0; padding: 9px 12px;
+      border-radius: 7px;
+      border: 1px solid #c7d5ef;
+      background: var(--light-bg);
+      color: var(--light-font);
+      transition: background 0.3s, color 0.3s;
+    }
+    body.dark input, body.dark button, body.dark select {
+      background: var(--dark-bg);
+      color: var(--dark-font);
+      border: 1px solid #35385a;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background 0.2s;
+      margin-top: 10px;
+    }
+    button.danger { background: var(--danger);}
+    .toggle-mode {
+      float: right; cursor: pointer;
+      background: none; border: none; color: inherit;
+      font-size: 1.5em;
+    }
+    .hidden { display: none; }
+    .helper-bot {
+      margin: 16px 0;
+      background: #e9f0fe;
+      padding: 12px;
+      border-radius: 7px;
+      font-size: 1em;
+      text-align: center;
+    }
+    body.dark .helper-bot {
+      background: #222b3f;
+    }
+    ul { list-style: none; padding: 0; }
+    .password-card {
+      background: var(--light-bg);
+      border-radius: 7px;
+      padding: 10px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      transition: background 0.3s;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    body.dark .password-card {
+      background: #232540;
+    }
+    .password-value {
+      font-family: "Fira Mono", monospace;
+      font-size: 1.1em;
+      padding: 0 4px;
+      background: #efefef;
+      border-radius: 3px;
+    }
+    body.dark .password-value {
+      background: #18192e;
+      color: #adf;
+    }
+    .actions button {
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <button class="toggle-mode" id="modeBtn" aria-label="Toggle Dark & Light Mode">🌙</button>
+  <div class="container">
+    <h1>Password Manager</h1>
+    
+    <!-- Sign In Screen -->
+    <div id="signin-box">
+      <form id="signin-form">
+        <label for="username">Sign In</label>
+        <input id="username" required type="text" placeholder="Enter username"><br>
+        <button type="submit">Continue</button>
+      </form>
+    </div>
+    
+    <!-- Main App Screen -->
+    <div id="app-box" class="hidden">
+      <div class="helper-bot" id="helperMsg">
+        🤖 Helper Bot: Need a strong password? I'll suggest one!
+      </div>
+      <form id="add-form">
+        <label for="site">Website/App</label>
+        <input id="site" required type="text" placeholder="e.g. github.com">
+        <label for="password">Password</label>
+        <input id="password" required type="text" placeholder="Enter password or click 'Suggest'">
+        <button type="button" id="suggestBtn">Suggest Password</button>
+        <button type="submit">Save</button>
+      </form>
+      <br>
+      <h2>Saved Passwords</h2>
+      <ul id="list"></ul>
+      <button id="logoutBtn" class="danger">Sign Out</button>
+    </div>
+  </div>
+  
+  <script>
+    // Dark/Light Mode toggle
+    const modeBtn = document.getElementById('modeBtn');
+    modeBtn.onclick = function() {
+      document.body.classList.toggle('dark');
+      modeBtn.textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+    };
+
+    // --- Sign In functionality ---
+    const signinBox = document.getElementById('signin-box');
+    const appBox = document.getElementById('app-box');
+    function showApp(username) {
+      signinBox.classList.add('hidden');
+      appBox.classList.remove('hidden');
+      loadPasswords(username);
+    }
+    function signOut() {
+      signinBox.classList.remove('hidden');
+      appBox.classList.add('hidden');
+      document.getElementById('username').value = '';
+    }
+
+    // --- Simple Authentication (local, not secure) ---
+    let currentUser = null;
+    document.getElementById('signin-form').onsubmit = function(e){
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      if(username){
+        currentUser = username;
+        showApp(username);
+      }
+    };
+    document.getElementById('logoutBtn').onclick = function(){
+      currentUser = null;
+      signOut();
+    };
+
+    // --- Password Bot Generator ---
+    function randomPassword(len=16) {
+      const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()+?";
+      let pass = "";
+      for(let i=0;i<len;i++){
+        pass += chars.charAt(Math.floor(Math.random()*chars.length));
+      }
+      return pass;
+    }
+    document.getElementById('suggestBtn').onclick = function() {
+      const suggestion = randomPassword(14 + Math.floor(Math.random()*6));
+      document.getElementById('password').value = suggestion;
+      document.getElementById('helperMsg').textContent = `🤖 Suggested: ${suggestion}`;
+    };
+
+    // --- Password List CRUD ---
+    const list = document.getElementById('list');
+    function keyName(username){ return 'pm__' + username; }
+    function loadPasswords(username){
+      list.innerHTML = '';
+      const arr = JSON.parse(localStorage.getItem(keyName(username))||'[]');
+      for(const item of arr){
+        const li = document.createElement('li');
+        li.className = 'password-card';
+        li.innerHTML = `
+          <span><strong>${item.site}</strong> &mdash; 
+          <span class="password-value">${item.password}</span></span>
+          <span class="actions">
+            <button onclick="navigator.clipboard.writeText('${item.password}')">Copy</button>
+            <button onclick="removePassword('${item.site}')">Delete</button>
+          </span>`;
+        list.appendChild(li);
+      }
+    }
+    function savePassword(username, site, password){
+      let arr = JSON.parse(localStorage.getItem(keyName(username))||'[]');
+      arr = arr.filter(item => item.site !== site); // overwrite by site name
+      arr.push({site, password});
+      localStorage.setItem(keyName(username), JSON.stringify(arr));
+      loadPasswords(username);
+    }
+    window.removePassword = function(site){
+      let arr = JSON.parse(localStorage.getItem(keyName(currentUser))||'[]');
+      arr = arr.filter(item => item.site !== site);
+      localStorage.setItem(keyName(currentUser), JSON.stringify(arr));
+      loadPasswords(currentUser);
+    };
+
+    document.getElementById('add-form').onsubmit = function(e){
+      e.preventDefault();
+      const site = document.getElementById('site').value.trim();
+      const password = document.getElementById('password').value;
+      if(site && password){
+        savePassword(currentUser, site, password);
+        document.getElementById('site').value='';
+        document.getElementById('password').value='';
+        document.getElementById('helperMsg').textContent = '🤖 Helper Bot: Password saved!';
+      }
+    };
+
+    // --- Restore session if already signed in ---
+    if(localStorage.getItem('__pm_last_user')){
+      currentUser = localStorage.getItem('__pm_last_user');
+      document.getElementById('username').value = currentUser;
+      showApp(currentUser);
+    }
+    // Save last user on sign-in
+    document.getElementById('signin-form').addEventListener('submit', function(){
+      if(currentUser) localStorage.setItem('__pm_last_user', currentUser);
+    });
+    document.getElementById('logoutBtn').addEventListener('click', function(){
+      localStorage.removeItem('__pm_last_user');
+    });
+  </script>
+</body>
+</html>
